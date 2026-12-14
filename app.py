@@ -64,7 +64,7 @@ st.markdown('### Investment overview')
 a,b,c,e=st.columns(4)
 for col,label,val in zip([a,b,c,e],['Gross CAPEX','Net CAPEX','NPV (dated)','IRR (dated)'],[fmt(m['gross']),fmt(m['net']),fmt(m['npv']),pct(m['irr'])]): col.metric(label,val)
 a,b,c,e=st.columns(4)
-for col,label,val in zip([a,b,c,e],['Payback (years)','Lifetime ROI','First period revenue','First period operating profit'],['N/A' if m['payback'] is None else f"{m['payback']:.2f}",pct(m['roi']),fmt(d.Revenue.iloc[1]),fmt(d.Operating_profit.iloc[1])]): col.metric(label,val)
+for col,label,val in zip([a,b,c,e],['Payback (years)','Lifetime ROI (Undiscounted)','First period revenue','First period operating profit'],['N/A' if m['payback'] is None else f"{m['payback']:.2f}",pct(m['roi']),fmt(d.Revenue.iloc[1]),fmt(d.Operating_profit.iloc[1])]): col.metric(label,val,help='Cumulative net cash flow divided by net initial investment. Not annualized or discounted.' if label=='Lifetime ROI (Undiscounted)' else None)
 st.download_button('Download Excel Report (.xlsx)',excel_report(p,d,m),'DrExcelBI_EV_Investment_Report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',type='primary')
 t1,t2,t3=st.tabs(['Cash flow','Scenarios & sensitivity','Assumptions & export'])
 with t1:
@@ -84,8 +84,48 @@ with t2:
  matrix=pd.DataFrame({f'{a:+.0%} price':[project(dict(p,price=p['price']*(1+a),utilization=p['utilization']*(1+b)))[1]['npv'] for b in [-.2,-.1,0,.1,.2]] for a in [-.2,-.1,0,.1,.2]},index=['-20% utilization','-10% utilization','Base utilization','+10% utilization','+20% utilization']);st.subheader('NPV sensitivity (USD)');st.dataframe(matrix.style.format('${:,.0f}'))
 with t3:
  st.subheader('Model assumptions & downloads')
- st.warning('Workbook-based annual model: actual calendar days, partial first and final periods, calendar-year escalation, prorated annual rent, period-end cash flows, no depreciation or financing. Federal credit is a modeling assumption, not tax advice. IRR is shown only for conventional cash flows. Payback uses dated interpolation (365-day basis). State tariff lookup is manual.')
- st.dataframe(pd.DataFrame([{'Assumption':k,'Value':str(v)} for k,v in p.items()]),hide_index=True)
+ with st.expander('Financial methodology & model assumptions',expanded=False):
+  st.markdown("""
+**Projection timing**
+- Actual calendar days, including leap years; partial first and final periods.
+- Annual escalation applies each January. Annual rent is prorated by operating days.
+- Cash flows are recognized at period end.
+
+**Financial indicators**
+- NPV and IRR use actual cash-flow dates. IRR is shown only for conventional cash flows.
+- Payback uses dated interpolation on a 365-day basis.
+- Lifetime ROI is cumulative and undiscounted, not an annual return.
+
+**Model scope**
+- No depreciation or debt financing is modeled.
+- Federal credit follows a workbook assumption; it is not tax advice.
+- Electricity tariffs by state must be entered manually.
+""")
+ st.caption('Current project inputs · USD unless otherwise indicated')
+ labels={
+ 'chargers':'Number of chargers','start':'Operations start date','years':'Operating duration (years)',
+ 'utilization':'Daily energy per charger (kWh)','equipment':'Equipment per charger (USD)',
+ 'pedestals':'Pedestals required','pedestal_cost':'Pedestal unit cost (USD)',
+ 'installation':'Installation per charger (USD)','installation_method':'Installation method',
+ 'installation_scenario':'Installation scenario','credit':'Federal tax credit enabled',
+ 'incentives':'CAPEX incentives (USD)','additional':'Additional incentives (USD)',
+ 'price':'Retail tariff (USD/kWh)','electricity':'Electricity cost (USD/kWh)',
+ 'fee':'Service fee (USD/kWh)','rent':'Annual rent (USD)',
+ 'growth':'Annual utilization growth','price_growth':'Annual retail tariff escalation',
+ 'electricity_growth':'Annual electricity cost escalation','fee_growth':'Annual service fee escalation',
+ 'rent_growth':'Annual rent escalation','loss':'Energy loss rate','tax':'Corporate tax rate',
+ 'discount':'Discount rate','loss_tax':'Recognize tax benefit on losses'}
+ rates={'growth','price_growth','electricity_growth','fee_growth','rent_growth','loss','tax','discount'}
+ money={'equipment','pedestal_cost','installation','incentives','additional','rent'}
+ def display_value(k,v):
+  if isinstance(v,bool): return 'Yes' if v else 'No'
+  if k in rates: return f'{v:.2%}'
+  if k in money or k.startswith('component_'): return f'${v:,.2f}'
+  if k in {'price','electricity','fee'}: return f'${v:,.3f}'
+  if k=='utilization': return f'{v:,.2f}'
+  if k=='start': return v.strftime('%Y-%m-%d')
+  return str(v)
+ st.dataframe(pd.DataFrame([{'Assumption':labels.get(k,'Installation component '+k.split('_')[-1]+' (USD per charger)' if k.startswith('component_') else k.replace('_',' ').title()),'Value':display_value(k,v)} for k,v in p.items()]),hide_index=True)
  st.download_button('Download cash flow CSV',d.to_csv(index=False),'cash_flow.csv','text/csv')
  st.download_button('Download assumptions CSV',pd.DataFrame([p]).to_csv(index=False),'assumptions.csv','text/csv')
 
