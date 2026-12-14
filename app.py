@@ -2,10 +2,25 @@ import streamlit as st
 import pandas as pd
 from motor import project,DEFAULT
 st.set_page_config(page_title='EV Charging ROI Simulator',layout='wide')
-st.title('EV Charging | Investment simulator')
-st.caption('Financial feasibility • USD • Delivery candidate')
+st.markdown("""<style>
+.stApp {background:#f4f7fb;color:#172b42}
+.block-container {padding-top:2.5rem;max-width:1500px}
+[data-testid="stSidebar"] {background:#eaf0f6;border-right:1px solid #d7e1eb}
+[data-testid="stMetric"] {background:white;border:1px solid #dce5ee;border-radius:12px;padding:18px 20px;box-shadow:0 3px 12px #17324d09}
+[data-testid="stMetricValue"] {color:#123653;font-weight:700;font-size:clamp(1.3rem,2.1vw,2rem)}
+[data-testid="stMetricLabel"] {color:#52667b}
+.stTabs [data-baseweb="tab-list"] {gap:18px;border-bottom:1px solid #dce5ee}
+.stTabs [data-baseweb="tab"] {font-weight:600;padding:12px 8px}
+.hero {background:linear-gradient(115deg,#102c46,#174b59);border-radius:16px;padding:28px 32px;color:white;margin-bottom:22px}
+.hero h1 {color:white;font-size:2rem;margin:4px 0;padding:0}
+.hero p {color:#d5e9ed;margin:0}
+.hero .eyebrow {color:#79e0c2;font-size:12px;letter-spacing:2px;font-weight:700}
+</style>
+<div class="hero"><div class="eyebrow">EV INFRASTRUCTURE / INVESTMENT ANALYTICS</div><h1>EV Charging ROI Simulator</h1><p>Investment feasibility · Financial projections · Scenario analysis</p></div>""",unsafe_allow_html=True)
 p=DEFAULT.copy()
 with st.sidebar:
+ st.markdown('### Project configuration')
+ st.caption('Adjust assumptions to evaluate your investment.')
  st.header('Project assumptions')
  p['chargers']=st.number_input('Chargers',1,10000,8)
  p['start']=st.date_input('Operations start',p['start'])
@@ -26,20 +41,29 @@ with st.sidebar:
 d,m=project(p)
 fmt=lambda x:f'${x:,.0f}'
 pct=lambda x:'N/A' if x is None else f'{x:.2%}'
+st.markdown('### Investment overview')
 a,b,c,e=st.columns(4)
 for col,label,val in zip([a,b,c,e],['Gross CAPEX','Net CAPEX','NPV (dated)','IRR (dated)'],[fmt(m['gross']),fmt(m['net']),fmt(m['npv']),pct(m['irr'])]): col.metric(label,val)
 a,b,c,e=st.columns(4)
 for col,label,val in zip([a,b,c,e],['Payback (years)','Lifetime ROI','Year 1 revenue','Year 1 operating profit'],['N/A' if m['payback'] is None else f"{m['payback']:.2f}",pct(m['roi']),fmt(d.Revenue.iloc[1]),fmt(d.Operating_profit.iloc[1])]): col.metric(label,val)
 t1,t2,t3=st.tabs(['Cash flow','Scenarios & sensitivity','Assumptions & export'])
 with t1:
- st.line_chart(d.set_index('Year')[['Cash_flow','Cumulative']]);st.bar_chart(d.set_index('Year')[['Revenue','Operating_profit']]);st.dataframe(d,hide_index=True)
+ st.subheader('Cash flow & capital recovery')
+ st.caption('Annual and cumulative post-tax cash flows · USD')
+ st.line_chart(d.set_index('Year')[['Cash_flow','Cumulative']],color=['#2463a0','#07977d'])
+ st.subheader('Operating performance')
+ st.bar_chart(d.set_index('Year')[['Revenue','Operating_profit']],color=['#2463a0','#07977d'])
+ with st.expander('Detailed financial projection',expanded=True):
+  st.dataframe(d,hide_index=True)
 with t2:
+ st.subheader('Utilization scenarios')
  rows=[]
  for label,u in [('Low',150),('Medium',325),('High',450)]:
   _,v=project(dict(p,utilization=u));rows.append(dict(Scenario=label,Daily_kWh=u,NPV=v['npv'],IRR=v['irr'],Payback=v['payback']))
  st.dataframe(pd.DataFrame(rows),hide_index=True);st.caption('Scenarios vary utilization only.')
  matrix=pd.DataFrame({f'{a:+.0%} price':[project(dict(p,price=p['price']*(1+a),utilization=p['utilization']*(1+b)))[1]['npv'] for b in [-.2,-.1,0,.1,.2]] for a in [-.2,-.1,0,.1,.2]},index=['-20% utilization','-10% utilization','Base utilization','+10% utilization','+20% utilization']);st.subheader('NPV sensitivity (USD)');st.dataframe(matrix.style.format('${:,.0f}'))
 with t3:
+ st.subheader('Model assumptions & downloads')
  st.warning('Workbook-based annual model: full 365-day operating years, year-end cash flows, no depreciation or financing. Federal credit is a modeling assumption, not tax advice. IRR is shown only for conventional cash flows. Payback uses annual interpolation. State tariff lookup is manual.')
  st.dataframe(pd.DataFrame([{'Assumption':k,'Value':str(v)} for k,v in p.items()]),hide_index=True)
  st.download_button('Download cash flow CSV',d.to_csv(index=False),'cash_flow.csv','text/csv')
