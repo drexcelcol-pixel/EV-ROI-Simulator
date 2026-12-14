@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from motor import project,DEFAULT
+from excel_report import excel_report
 st.set_page_config(page_title='EV Charging ROI Simulator',layout='wide')
 st.markdown("""<style>
 .stApp {background:#f4f7fb;color:#172b42}
@@ -60,6 +61,7 @@ a,b,c,e=st.columns(4)
 for col,label,val in zip([a,b,c,e],['Gross CAPEX','Net CAPEX','NPV (dated)','IRR (dated)'],[fmt(m['gross']),fmt(m['net']),fmt(m['npv']),pct(m['irr'])]): col.metric(label,val)
 a,b,c,e=st.columns(4)
 for col,label,val in zip([a,b,c,e],['Payback (years)','Lifetime ROI','Year 1 revenue','Year 1 operating profit'],['N/A' if m['payback'] is None else f"{m['payback']:.2f}",pct(m['roi']),fmt(d.Revenue.iloc[1]),fmt(d.Operating_profit.iloc[1])]): col.metric(label,val)
+st.download_button('Download Excel Report (.xlsx)',excel_report(p,d,m),'DrExcelBI_EV_Investment_Report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',type='primary')
 t1,t2,t3=st.tabs(['Cash flow','Scenarios & sensitivity','Assumptions & export'])
 with t1:
  st.subheader('Cash flow & capital recovery')
