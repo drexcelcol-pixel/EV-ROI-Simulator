@@ -1,0 +1,7 @@
+EV Charging ROI Simulator - candidato de entrega
+Extraer ZIP en carpeta independiente. En terminal de VS Code con entorno Python activo ejecutar:
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+Alternativa Windows: INICIAR.bat (requiere Python en PATH).
+Caso original Oklahoma: CAPEX 900000, flujo año 1 240462, VPN fechado 1589104.84.
+Motor probado contra estos valores guardados del Excel. Interfaz compilada, no ejecutada en este entorno (Streamlit no instalado). No incluye búsqueda automática de tarifas por estado, Monte Carlo ni equivalencia completa de calendario y payback. No reemplazar respaldo V0.3.
