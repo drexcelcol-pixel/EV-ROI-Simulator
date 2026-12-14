@@ -37,9 +37,13 @@ with st.sidebar:
  st.caption('Expand a section to adjust its assumptions.')
  with st.expander('01 · Initial investment',expanded=True):
   method=st.selectbox('Installation method',['Scenario Based','Value Based','Account Based'])
+  p['installation_method']=method
   if method=='Scenario Based': p['installation']=st.selectbox('Installation scenario',[25000,40000,50000],index=2,format_func=lambda x:{25000:'Low — $25,000',40000:'Average — $40,000',50000:'High — $50,000'}[x])
   elif method=='Value Based': p['installation']=st.number_input('Installation per charger',0.,value=50000.)
-  else: p['installation']=sum(st.number_input(f'Component {i+1}',0.,value=float(v)) for i,v in enumerate([3000,1000,20000,1000,0]))
+  else:
+   for i,v in enumerate([3000,1000,20000,1000,0],1): p[f'component_{i}']=st.number_input(f'Component {i} (USD per charger)',0.,value=float(v))
+   p['installation']=sum(p[f'component_{i}'] for i in range(1,6))
+  if method=='Scenario Based': p['installation_scenario']={25000:'Low',40000:'Average',50000:'High'}[p['installation']]
   p['equipment']=st.number_input('Equipment per charger',0.,value=float(p['equipment']))
   p['pedestals']=st.checkbox('Pedestals required')
   p['pedestal_cost']=st.number_input('Cost per pedestal',0.,value=float(p['pedestal_cost']),disabled=not p['pedestals'])
@@ -60,12 +64,12 @@ st.markdown('### Investment overview')
 a,b,c,e=st.columns(4)
 for col,label,val in zip([a,b,c,e],['Gross CAPEX','Net CAPEX','NPV (dated)','IRR (dated)'],[fmt(m['gross']),fmt(m['net']),fmt(m['npv']),pct(m['irr'])]): col.metric(label,val)
 a,b,c,e=st.columns(4)
-for col,label,val in zip([a,b,c,e],['Payback (years)','Lifetime ROI','Year 1 revenue','Year 1 operating profit'],['N/A' if m['payback'] is None else f"{m['payback']:.2f}",pct(m['roi']),fmt(d.Revenue.iloc[1]),fmt(d.Operating_profit.iloc[1])]): col.metric(label,val)
+for col,label,val in zip([a,b,c,e],['Payback (years)','Lifetime ROI','First period revenue','First period operating profit'],['N/A' if m['payback'] is None else f"{m['payback']:.2f}",pct(m['roi']),fmt(d.Revenue.iloc[1]),fmt(d.Operating_profit.iloc[1])]): col.metric(label,val)
 st.download_button('Download Excel Report (.xlsx)',excel_report(p,d,m),'DrExcelBI_EV_Investment_Report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',type='primary')
 t1,t2,t3=st.tabs(['Cash flow','Scenarios & sensitivity','Assumptions & export'])
 with t1:
  st.subheader('Cash flow & capital recovery')
- st.caption('Annual and cumulative post-tax cash flows · USD')
+ st.caption('Calendar-year and cumulative post-tax cash flows · USD; first and last periods may be partial.')
  st.line_chart(d.set_index('Year')[['Cash_flow','Cumulative']],color=['#2463a0','#07977d'])
  st.subheader('Operating performance')
  st.bar_chart(d.set_index('Year')[['Revenue','Operating_profit']],color=['#2463a0','#07977d'])
@@ -80,7 +84,7 @@ with t2:
  matrix=pd.DataFrame({f'{a:+.0%} price':[project(dict(p,price=p['price']*(1+a),utilization=p['utilization']*(1+b)))[1]['npv'] for b in [-.2,-.1,0,.1,.2]] for a in [-.2,-.1,0,.1,.2]},index=['-20% utilization','-10% utilization','Base utilization','+10% utilization','+20% utilization']);st.subheader('NPV sensitivity (USD)');st.dataframe(matrix.style.format('${:,.0f}'))
 with t3:
  st.subheader('Model assumptions & downloads')
- st.warning('Workbook-based annual model: full 365-day operating years, year-end cash flows, no depreciation or financing. Federal credit is a modeling assumption, not tax advice. IRR is shown only for conventional cash flows. Payback uses annual interpolation. State tariff lookup is manual.')
+ st.warning('Workbook-based annual model: actual calendar days, partial first and final periods, calendar-year escalation, prorated annual rent, period-end cash flows, no depreciation or financing. Federal credit is a modeling assumption, not tax advice. IRR is shown only for conventional cash flows. Payback uses dated interpolation (365-day basis). State tariff lookup is manual.')
  st.dataframe(pd.DataFrame([{'Assumption':k,'Value':str(v)} for k,v in p.items()]),hide_index=True)
  st.download_button('Download cash flow CSV',d.to_csv(index=False),'cash_flow.csv','text/csv')
  st.download_button('Download assumptions CSV',pd.DataFrame([p]).to_csv(index=False),'assumptions.csv','text/csv')
