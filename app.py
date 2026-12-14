@@ -15,29 +15,43 @@ st.markdown("""<style>
 .hero h1 {color:white;font-size:2rem;margin:4px 0;padding:0}
 .hero p {color:#d5e9ed;margin:0}
 .hero .eyebrow {color:#79e0c2;font-size:12px;letter-spacing:2px;font-weight:700}
+.hero {position:relative;overflow:hidden}
+.hero::after {content:"DrExcelBI";position:absolute;right:28px;bottom:14px;font-size:clamp(1rem,3vw,2.6rem);font-weight:800;letter-spacing:1px;color:rgba(255,255,255,.16);pointer-events:none}
+[data-testid="stSidebar"] [data-testid="stExpander"] {background:#f7f9fc;border-radius:9px}
+[data-testid="stMetric"] {padding:14px 18px}
+.hero {margin-bottom:4px;padding:22px 28px}
+@media(max-width:700px){.hero::after{position:static;display:block;text-align:right;font-size:1rem}}
 </style>
 <div class="hero"><div class="eyebrow">EV INFRASTRUCTURE / INVESTMENT ANALYTICS</div><h1>EV Charging ROI Simulator</h1><p>Investment feasibility · Financial projections · Scenario analysis</p></div>""",unsafe_allow_html=True)
 p=DEFAULT.copy()
+st.markdown('### Project assumptions')
+with st.container(border=True):
+ a,b,c,e=st.columns(4)
+ p['chargers']=a.number_input('Chargers',1,10000,8)
+ p['start']=b.date_input('Operations start',p['start'])
+ p['years']=c.number_input('Operating years',1,30,15)
+ p['utilization']=e.number_input('Daily kWh per charger',0.,100000.,450.)
 with st.sidebar:
- st.markdown('### Project configuration')
- st.caption('Adjust assumptions to evaluate your investment.')
- st.header('Project assumptions')
- p['chargers']=st.number_input('Chargers',1,10000,8)
- p['start']=st.date_input('Operations start',p['start'])
- p['years']=st.number_input('Operating years',1,30,15)
- p['utilization']=st.number_input('Daily kWh per charger',0.,100000.,450.)
- st.header('Initial investment')
- method=st.selectbox('Installation method',['Scenario Based','Value Based','Account Based'])
- if method=='Scenario Based': p['installation']=st.selectbox('Installation scenario',[25000,40000,50000],index=2,format_func=lambda x:{25000:'Low — $25,000',40000:'Average — $40,000',50000:'High — $50,000'}[x])
- elif method=='Value Based': p['installation']=st.number_input('Installation per charger',0.,value=50000.)
- else: p['installation']=sum(st.number_input(f'Component {i+1}',0.,value=float(v)) for i,v in enumerate([3000,1000,20000,1000,0]))
- for k,label in [('equipment','Equipment per charger'),('pedestal_cost','Cost per pedestal'),('incentives','CAPEX incentives'),('additional','Additional incentives')]: p[k]=st.number_input(label,0.,value=float(p[k]))
- p['pedestals']=st.checkbox('Pedestals required');p['credit']=st.checkbox('Apply federal tax credit (workbook assumption)')
- st.header('Operating assumptions')
- for k,label in [('price','Retail price / kWh'),('electricity','Electricity cost / kWh'),('fee','Service fee / kWh'),('rent','Annual rent')]: p[k]=st.number_input(label,0.,value=float(p[k]),format='%.3f')
- st.header('Financial assumptions (%)')
- for k,label in [('growth','Utilization growth'),('price_growth','Price escalation'),('electricity_growth','Electricity escalation'),('fee_growth','Service fee escalation'),('rent_growth','Rent escalation'),('loss','Energy loss'),('tax','Corporate tax'),('discount','Discount rate')]: p[k]=st.number_input(label,min_value=0. if k in ['loss','tax','discount'] else -99.,max_value=100. if k in ['loss','tax'] else 200.,value=float(p[k]*100))/100
- p['loss_tax']=st.checkbox('Recognize tax benefit on operating losses (Excel logic)',True)
+ st.markdown('### Investment settings')
+ st.caption('Expand a section to adjust its assumptions.')
+ with st.expander('01 · Initial investment',expanded=True):
+  method=st.selectbox('Installation method',['Scenario Based','Value Based','Account Based'])
+  if method=='Scenario Based': p['installation']=st.selectbox('Installation scenario',[25000,40000,50000],index=2,format_func=lambda x:{25000:'Low — $25,000',40000:'Average — $40,000',50000:'High — $50,000'}[x])
+  elif method=='Value Based': p['installation']=st.number_input('Installation per charger',0.,value=50000.)
+  else: p['installation']=sum(st.number_input(f'Component {i+1}',0.,value=float(v)) for i,v in enumerate([3000,1000,20000,1000,0]))
+  p['equipment']=st.number_input('Equipment per charger',0.,value=float(p['equipment']))
+  p['pedestals']=st.checkbox('Pedestals required')
+  p['pedestal_cost']=st.number_input('Cost per pedestal',0.,value=float(p['pedestal_cost']),disabled=not p['pedestals'])
+ with st.expander('02 · Tax credit & incentives'):
+  p['credit']=st.checkbox('Apply federal tax credit (workbook assumption)')
+  for k,label in [('incentives','CAPEX incentives'),('additional','Additional incentives')]: p[k]=st.number_input(label,0.,value=float(p[k]))
+ with st.expander('03 · Operating costs & pricing'):
+  for k,label in [('price','Retail price / kWh'),('electricity','Electricity cost / kWh'),('fee','Service fee / kWh'),('rent','Annual rent')]: p[k]=st.number_input(label,0.,value=float(p[k]),format='%.3f')
+ with st.expander('04 · Growth & financial assumptions'):
+  for k,label in [('growth','Utilization growth'),('price_growth','Price escalation'),('electricity_growth','Electricity escalation'),('fee_growth','Service fee escalation'),('rent_growth','Rent escalation'),('loss','Energy loss'),('tax','Corporate tax'),('discount','Discount rate')]: p[k]=st.number_input(label,min_value=0. if k in ['loss','tax','discount'] else -99.,max_value=100. if k in ['loss','tax'] else 200.,value=float(p[k]*100))/100
+  p['loss_tax']=st.checkbox('Recognize tax benefit on operating losses (Excel logic)',True)
+ st.markdown('---')
+ st.caption('DrExcelBI · Investment analytics')
 d,m=project(p)
 fmt=lambda x:f'${x:,.0f}'
 pct=lambda x:'N/A' if x is None else f'{x:.2%}'
@@ -68,3 +82,5 @@ with t3:
  st.dataframe(pd.DataFrame([{'Assumption':k,'Value':str(v)} for k,v in p.items()]),hide_index=True)
  st.download_button('Download cash flow CSV',d.to_csv(index=False),'cash_flow.csv','text/csv')
  st.download_button('Download assumptions CSV',pd.DataFrame([p]).to_csv(index=False),'assumptions.csv','text/csv')
+
+st.markdown('<div style="text-align:right;color:#74879b;font-size:12px;letter-spacing:1px;padding:20px 0">DrExcelBI · Financial analytics</div>',unsafe_allow_html=True)
